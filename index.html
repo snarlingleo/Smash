@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2b2d5b" />
+  <meta name="description" content="Cube Smash 3D : puzzle voxel 3D, tirez avec vos canons colorés et détruisez la sculpture !" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Cube Smash 3D" />
+  <title>Cube Smash 3D</title>
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%232b2d5b'/%3E%3Cpath d='M256 96l140 80v160l-140 80-140-80V176z' fill='%23ff7a45'/%3E%3Cpath d='M256 96l140 80-140 80-140-80z' fill='%23ffd166'/%3E%3Cpath d='M256 256v160l-140-80V176z' fill='%23ef476f'/%3E%3C/svg%3E" />
+  <!-- L'icône Apple (PNG) est générée dynamiquement par main.js à partir d'un canvas -->
+  <link rel="apple-touch-icon" id="apple-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%232b2d5b'/%3E%3C/svg%3E" />
+
+  <link rel="stylesheet" href="./style.css" />
+
+  <!-- Import Map : Three.js via CDN, aucune étape de build -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+
+<body data-theme="studio" data-screen="loading">
+
+  <!-- ========== Chargement ========== -->
+  <div id="loader" class="loader">
+    <div class="loader-cube"><span></span><span></span><span></span></div>
+    <h1 class="loader-title">Cube Smash <em>3D</em></h1>
+    <p class="loader-sub" id="loader-text">Chargement…</p>
+  </div>
+
+  <!-- ========== Rendu 3D plein écran ========== -->
+  <canvas id="game-canvas" aria-label="Scène de jeu 3D"></canvas>
+
+  <!-- ========== Racine de l'interface ========== -->
+  <div id="app">
+
+    <!-- ===== ACCUEIL ===== -->
+    <section id="screen-home" class="screen" data-state="ACCUEIL" hidden>
+      <header class="topbar">
+        <div class="pill" id="lives-display" title="Vies">
+          <span class="pill-icon heart">❤</span>
+          <span id="lives-count">5</span>
+          <span class="pill-timer" id="lives-timer"></span>
+        </div>
+        <div class="pill" id="coins-display" title="Pièces">
+          <span class="pill-icon coin">●</span>
+          <span id="coins-count">0</span>
+        </div>
+        <button class="icon-btn" id="btn-settings" aria-label="Paramètres">⚙</button>
+      </header>
+
+      <div class="home-center">
+        <div class="home-badges">
+          <button class="chip" id="btn-daily"><span class="chip-ico">★</span> Défi Quotidien <span class="chip-dot" id="daily-dot"></span></button>
+          <button class="chip" id="btn-editor"><span class="chip-ico">✎</span> Éditeur</button>
+        </div>
+
+        <div class="missions" id="missions">
+          <h3>Missions du jour</h3>
+          <ul id="missions-list"></ul>
+        </div>
+      </div>
+
+      <div class="home-bottom">
+        <button class="btn-primary btn-xl" id="btn-play">
+          <span class="btn-label">Niveau <b id="play-level-num">1</b></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===== JEU ===== -->
+    <section id="screen-game" class="screen" data-state="JEU" hidden>
+      <header class="game-top">
+        <button class="icon-btn" id="btn-quit" aria-label="Quitter">✕</button>
+        <div class="level-info">
+          <span class="level-name" id="level-label">Niveau 1</span>
+          <div class="progress"><div class="progress-fill" id="progress-fill"></div></div>
+        </div>
+        <button class="speed-btn" id="btn-speed" aria-pressed="false">&gt;&gt; 2x</button>
+      </header>
+
+      <div class="fever" id="fever">
+        <div class="fever-fill" id="fever-fill"></div>
+        <span class="fever-label" id="fever-label">FEVER</span>
+      </div>
+
+      <!-- Compteurs de munitions projetés au-dessus des colonnes (positionnés par HUDManager) -->
+      <div id="cannon-labels" class="cannon-labels" aria-hidden="true"></div>
+
+      <!-- Combo flottant -->
+      <div id="combo" class="combo" hidden>x<span id="combo-num">2</span></div>
+
+      <div class="game-bottom">
+        <!-- Rampe de tir : 5 slots + 1 déblocable -->
+        <div class="ramp" id="ramp">
+          <div class="slot" data-slot="0"></div>
+          <div class="slot" data-slot="1"></div>
+          <div class="slot" data-slot="2"></div>
+          <div class="slot" data-slot="3"></div>
+          <div class="slot" data-slot="4"></div>
+          <button class="slot slot-locked" data-slot="5" id="slot-6" aria-label="Débloquer un slot">
+            <span class="lock">🔒</span><span class="slot-price">1500</span>
+          </button>
+        </div>
+
+        <!-- Boosters -->
+        <div class="boosters" id="boosters">
+          <button class="booster" data-booster="spring"><span class="b-ico">🌀</span><span class="b-name">Ressort</span><span class="b-count" data-count="spring">0</span></button>
+          <button class="booster" data-booster="supercannon"><span class="b-ico">💥</span><span class="b-name">Super-Canon</span><span class="b-count" data-count="supercannon">0</span></button>
+          <button class="booster" data-booster="drone"><span class="b-ico">🚁</span><span class="b-name">Hélice</span><span class="b-count" data-count="drone">0</span></button>
+          <button class="booster" data-booster="ufo"><span class="b-ico">🛸</span><span class="b-name">OVNI</span><span class="b-count" data-count="ufo">0</span></button>
+        </div>
+      </div>
+
+      <!-- Assistant tactique (loupe) -->
+      <button class="assistant-btn" id="btn-assistant" aria-label="Assistant tactique">🔍</button>
+    </section>
+
+    <!-- ===== GALERIE 3D ===== -->
+    <section id="screen-gallery" class="screen" data-state="GALERIE" hidden>
+      <header class="page-head"><h2>Galerie 3D</h2><span class="muted" id="gallery-count">0 modèle</span></header>
+      <div class="gallery-hint" id="gallery-hint">Terminez des niveaux pour remplir votre galerie.</div>
+      <div class="gallery-grid" id="gallery-list"></div>
+      <div class="gallery-detail" id="gallery-detail" hidden>
+        <button class="btn-ghost" id="btn-gallery-back">← Retour</button>
+        <h3 id="gallery-detail-name"></h3>
+      </div>
+    </section>
+
+    <!-- ===== BOUTIQUE ===== -->
+    <section id="screen-shop" class="screen" data-state="BOUTIQUE" hidden>
+      <header class="page-head"><h2>Boutique</h2>
+        <div class="pill"><span class="pill-icon coin">●</span><span id="shop-coins">0</span></div>
+      </header>
+      <div class="tabs" id="shop-tabs">
+        <button class="tab active" data-tab="boosters">Boosters</button>
+        <button class="tab" data-tab="skins">Skins</button>
+        <button class="tab" data-tab="achievements">Succès</button>
+      </div>
+      <div class="shop-list" id="shop-items"></div>
+    </section>
+
+    <!-- ===== ÉDITEUR ===== -->
+    <section id="screen-editor" class="screen" data-state="EDITEUR" hidden>
+      <header class="page-head">
+        <button class="icon-btn" id="btn-editor-back" aria-label="Retour">←</button>
+        <h2>Éditeur</h2>
+        <button class="icon-btn" id="btn-editor-clear" aria-label="Effacer">🗑</button>
+      </header>
+
+      <div class="editor-layer">
+        <label for="editor-layer-range">Couche <b id="editor-layer-num">1</b>/<span id="editor-layer-max">6</span></label>
+        <input type="range" id="editor-layer-range" min="0" max="5" value="0" />
+      </div>
+
+      <canvas id="editor-grid" class="editor-grid" width="480" height="480"></canvas>
+
+      <div class="editor-palette" id="editor-palette"></div>
+      <div class="editor-types" id="editor-types">
+        <button class="tool active" data-type="standard">Standard</button>
+        <button class="tool" data-type="ice">Glace</button>
+        <button class="tool" data-type="bomb">Bombe</button>
+        <button class="tool" data-type="lock">Cadenas</button>
+        <button class="tool" data-type="key">Clé</button>
+        <button class="tool" data-type="chameleon">Caméléon</button>
+        <button class="tool" data-type="erase">Gomme</button>
+      </div>
+
+      <div class="editor-actions">
+        <button class="btn-secondary" id="btn-editor-share">🔗 Lien</button>
+        <button class="btn-primary" id="btn-editor-play">▶ Jouer</button>
+      </div>
+    </section>
+
+    <!-- ===== Navigation basse (3 onglets) ===== -->
+    <nav id="nav" class="nav" hidden>
+      <button class="nav-btn" data-nav="shop"><span class="nav-ico">🛒</span><span>Boutique</span></button>
+      <button class="nav-btn active" data-nav="home"><span class="nav-ico">🏠</span><span>Accueil</span></button>
+      <button class="nav-btn" data-nav="gallery"><span class="nav-ico">🗿</span><span>Galerie 3D</span></button>
+    </nav>
+
+    <!-- ========== MODALES ========== -->
+    <div id="modal-backdrop" class="backdrop" hidden></div>
+
+    <!-- Paramètres -->
+    <div class="modal" id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+      <div class="modal-card">
+        <h2 id="settings-title">Paramètres</h2>
+        <label class="row"><span>Son</span><input type="checkbox" class="switch" id="sw-sound" checked /></label>
+        <label class="row"><span>Vibrations</span><input type="checkbox" class="switch" id="sw-vibe" checked /></label>
+        <label class="row"><span>Mode daltonien</span><input type="checkbox" class="switch" id="sw-colorblind" /></label>
+        <div class="row column">
+          <span>Thème visuel</span>
+          <div class="theme-picker" id="theme-picker">
+            <button class="theme-btn" data-theme="winter">❄ Hiver</button>
+            <button class="theme-btn active" data-theme="studio">◐ Studio</button>
+            <button class="theme-btn" data-theme="neon">⚡ Néon</button>
+          </div>
+        </div>
+        <div class="row column">
+          <span>Sauvegarde</span>
+          <div class="btn-row">
+            <button class="btn-secondary" id="btn-export">Exporter</button>
+            <button class="btn-secondary" id="btn-import">Importer</button>
+          </div>
+        </div>
+        <button class="btn-primary" data-close>Fermer</button>
+      </div>
+    </div>
+
+    <!-- Export / Import de sauvegarde -->
+    <div class="modal" id="modal-save" role="dialog" aria-modal="true" hidden>
+      <div class="modal-card">
+        <h2 id="save-title">Sauvegarde</h2>
+        <p class="muted" id="save-help">Copiez ce code pour sauvegarder votre progression.</p>
+        <textarea id="save-code" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <div class="btn-row">
+          <button class="btn-secondary" id="btn-save-copy">Copier</button>
+          <button class="btn-secondary" id="btn-save-apply" hidden>Appliquer</button>
+        </div>
+        <button class="btn-primary" data-close>Fermer</button>
+      </div>
+    </div>
+
+    <!-- Défi quotidien -->
+    <div class="modal" id="modal-daily" role="dialog" aria-modal="true" hidden>
+      <div class="modal-card">
+        <h2>Défi Quotidien</h2>
+        <p class="muted" id="daily-date"></p>
+        <p id="daily-status">Une sculpture unique chaque jour, la même pour tous.</p>
+        <button class="btn-primary" id="btn-daily-play">Relever le défi</button>
+        <button class="btn-ghost" data-close>Plus tard</button>
+      </div>
+    </div>
+
+    <!-- Victoire -->
+    <div class="modal" id="modal-victory" role="dialog" aria-modal="true" hidden>
+      <div class="modal-card victory">
+        <h2 class="glow">Bravo !</h2>
+        <div class="stars" id="victory-stars"><span>★</span><span>★</span><span>★</span></div>
+        <p class="reward"><span class="pill-icon coin">●</span> +<b id="victory-coins">0</b></p>
+        <button class="btn-primary" id="btn-next">Niveau suivant</button>
+        <button class="btn-ghost" id="btn-victory-home">Accueil</button>
+      </div>
+    </div>
+
+    <!-- Défaite -->
+    <div class="modal" id="modal-defeat" role="dialog" aria-modal="true" hidden>
+      <div class="modal-card defeat">
+        <h2>Rampe bloquée</h2>
+        <p class="muted">Plus aucun canon ne peut tirer.</p>
+        <button class="btn-primary" id="btn-retry">Rejouer (−1 ❤)</button>
+        <button class="btn-ghost" id="btn-defeat-home">Accueil</button>
+      </div>
+    </div>
+
+    <!-- Plus de vies -->
+    <div class="modal" id="modal-nolives" role="dialog" aria-modal="true" hidden>
+      <div class="modal-card">
+        <h2>Plus de vies</h2>
+        <p class="muted">Prochaine vie dans <b id="nolives-timer">--:--</b></p>
+        <button class="btn-primary" id="btn-buy-life">Acheter 1 vie (<span id="life-price">200</span> ●)</button>
+        <button class="btn-ghost" data-close>Fermer</button>
+      </div>
+    </div>
+
+    <!-- Partage de niveau (URL compressée) -->
+    <div class="modal" id="modal-share" role="dialog" aria-modal="true" hidden>
+      <div class="modal-card">
+        <h2>Partager ce niveau</h2>
+        <textarea id="share-url" rows="4" readonly></textarea>
+        <div class="btn-row">
+          <button class="btn-secondary" id="btn-share-copy">Copier le lien</button>
+          <button class="btn-secondary" id="btn-share-native">Partager</button>
+        </div>
+        <button class="btn-primary" data-close>Fermer</button>
+      </div>
+    </div>
+
+    <!-- Confirmation générique -->
+    <div class="modal" id="modal-confirm" role="dialog" aria-modal="true" hidden>
+      <div class="modal-card">
+        <h2 id="confirm-title">Confirmer</h2>
+        <p id="confirm-text"></p>
+        <div class="btn-row">
+          <button class="btn-ghost" id="btn-confirm-no">Annuler</button>
+          <button class="btn-primary" id="btn-confirm-yes">Valider</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- Bandeau de mise à jour PWA -->
+    <div id="update-banner" class="update-banner" hidden>
+      Nouvelle version disponible <button id="btn-update">Actualiser</button>
+    </div>
+  </div>
+
+  <noscript><p style="color:#fff;text-align:center;padding:2rem">JavaScript est requis pour jouer à Cube Smash 3D.</p></noscript>
+
+  <!-- Enregistrement du Service Worker (chemin relatif, compatible sous-dossier GitHub Pages) -->
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', async () => {
+        try {
+          const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+          const showUpdate = (worker) => {
+            const banner = document.getElementById('update-banner');
+            banner.hidden = false;
+            document.getElementById('btn-update').onclick = () => worker.postMessage({ type: 'SKIP_WAITING' });
+          };
+          if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+          reg.addEventListener('updatefound', () => {
+            const w = reg.installing;
+            if (!w) return;
+            w.addEventListener('statechange', () => {
+              if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w);
+            });
+          });
+          // Rechargement automatique dès que la nouvelle version prend le contrôle
+          let refreshing = false;
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (refreshing) return;
+            refreshing = true;
+            location.reload();
+          });
+          // Vérification périodique des mises à jour
+          setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+        } catch (e) { console.warn('Service Worker non enregistré :', e); }
+      });
+    }
+  </script>
+
+  <!-- Point d'entrée du jeu -->
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
